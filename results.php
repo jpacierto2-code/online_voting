@@ -1,37 +1,48 @@
 
 <?php
 session_start();
-require_once 'config/database.php';
+require 'config/database.php';
 
-// Allow logged-in students and administrators
+// Require login
 if (!isset($_SESSION['role'])) {
     header("Location: login.php");
     exit();
 }
 
-// Count YES votes
-$stmt = $pdo->query("
-    SELECT COUNT(*) FROM votes
-    WHERE vote_option = 'YES'
-");
-$yesVotes = $stmt->fetchColumn();
+// Get voting settings
+$stmt = $pdo->query("SELECT * FROM voting_settings LIMIT 1");
+$settings = $stmt->fetch(PDO::FETCH_ASSOC);
 
-// Count NO votes
-$stmt = $pdo->query("
-    SELECT COUNT(*) FROM votes
-    WHERE vote_option = 'NO'
-");
-$noVotes = $stmt->fetchColumn();
+// Hide unpublished results from students
+if ($_SESSION['role'] === 'student' &&
+    (!$settings || !$settings['results_published'])) {
 
-// Total votes
+    header("Location: vote.php");
+    exit();
+}
+
+// Allow only students and administrators
+if (!in_array($_SESSION['role'], ['student', 'admin'], true)) {
+    header("Location: login.php");
+    exit();
+}
+
+// Count votes
+$yesVotes = (int) $pdo->query(
+    "SELECT COUNT(*) FROM votes WHERE vote_option = 'YES'"
+)->fetchColumn();
+
+$noVotes = (int) $pdo->query(
+    "SELECT COUNT(*) FROM votes WHERE vote_option = 'NO'"
+)->fetchColumn();
+
 $totalVotes = $yesVotes + $noVotes;
 
-// Calculate percentages
-$yesPercentage = $totalVotes > 0
+$yesPercent = $totalVotes > 0
     ? round(($yesVotes / $totalVotes) * 100)
     : 0;
 
-$noPercentage = $totalVotes > 0
+$noPercent = $totalVotes > 0
     ? round(($noVotes / $totalVotes) * 100)
     : 0;
 ?>
@@ -41,58 +52,114 @@ $noPercentage = $totalVotes > 0
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>Voting Results</title>
-
     <link rel="stylesheet" href="css/style.css">
+
+    <style>
+        .results-container {
+            max-width: 750px;
+            margin: 35px auto;
+            padding: 20px;
+        }
+
+        .result-card {
+            background: white;
+            padding: 25px;
+            margin: 20px 0;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        .result-track {
+            height: 18px;
+            background: #e9ecef;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 10px 0 20px;
+        }
+
+        .result-fill {
+            height: 100%;
+        }
+
+        .yes-fill {
+            background: #198754;
+        }
+
+        .no-fill {
+            background: #dc3545;
+        }
+
+        .back-link {
+            display: inline-block;
+            margin-top: 15px;
+            color: #1769aa;
+            text-decoration: none;
+        }
+
+        .results-navigation {
+            background: #0d4f87;
+            padding: 16px 25px;
+        }
+
+        .results-navigation a {
+            color: white;
+            text-decoration: none;
+            margin-right: 18px;
+        }
+    </style>
 </head>
+
 <body>
 
-<div class="login-container">
+<nav class="results-navigation">
+    <?php if ($_SESSION['role'] === 'admin'): ?>
+        <a href="admin/dashboard.php">Dashboard</a>
+        <a href="admin/voted_students.php">Voted Students</a>
+    <?php else: ?>
+        <a href="vote.php">Vote</a>
+    <?php endif; ?>
 
-    <div class="login-box">
+    <a href="logout.php">Logout</a>
+</nav>
 
-        <h1>Voting Results</h1>
+<div class="results-container">
 
-        <p>Should we have the quiz today or tomorrow?</p>
+    <h1>Voting Results</h1>
 
-        <div class="result-card">
-            <h2>YES</h2>
-            <h1><?= $yesVotes ?></h1>
-            <p>Have the quiz today</p>
-            <div class="progress">
-                <div class="yes-bar"
-                     style="width: <?= $yesPercentage ?>%;">
-                </div>
+    <div class="result-card">
+
+        <h2>Should we have the quiz today or tomorrow?</h2>
+
+        <h3>Total Votes: <?php echo $totalVotes; ?></h3>
+
+        <p>YES - Quiz today: <?php echo $yesVotes; ?> votes (<?php echo $yesPercent; ?>%)</p>
+
+        <div class="result-track">
+            <div class="result-fill yes-fill"
+                 style="width: <?php echo $yesPercent; ?>%">
             </div>
-            <p><?= $yesPercentage ?>%</p>
         </div>
 
-        <div class="result-card">
-            <h2>NO</h2>
-            <h1><?= $noVotes ?></h1>
-            <p>Have the quiz tomorrow</p>
-            <div class="progress">
-                <div class="no-bar"
-                     style="width: <?= $noPercentage ?>%;">
-                </div>
+        <p>NO - Quiz tomorrow: <?php echo $noVotes; ?> votes (<?php echo $noPercent; ?>%)</p>
+
+        <div class="result-track">
+            <div class="result-fill no-fill"
+                 style="width: <?php echo $noPercent; ?>%">
             </div>
-            <p><?= $noPercentage ?>%</p>
         </div>
-
-        <div class="total-votes">
-            Total Votes: <?= $totalVotes ?>
-        </div>
-
-        <a href="vote.php" style="display:block; text-align:center; margin-top:20px;">
-            Back to Voting
-        </a>
-
-        <a href="logout.php" style="display:block; text-align:center; margin-top:15px;">
-            Logout
-        </a>
 
     </div>
+
+    <?php if ($_SESSION['role'] === 'admin'): ?>
+        <a href="admin/dashboard.php" class="back-link">
+            Back to Dashboard
+        </a>
+    <?php else: ?>
+        <a href="vote.php" class="back-link">
+            Back to Voting Page
+        </a>
+    <?php endif; ?>
 
 </div>
 
