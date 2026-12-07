@@ -1,3 +1,13 @@
+# Environment variables
 .env
+
+# Composer dependencies
 /vendor/
+
+# Google OAuth credentials
 /config/google-oauth.json
+
+# Temporary files
+*.log
+.DS_Store
+Thumbs.db

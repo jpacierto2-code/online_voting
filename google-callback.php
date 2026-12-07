@@ -1,4 +1,3 @@
-
 <?php
 session_start();
 
@@ -8,7 +7,6 @@ require_once __DIR__ . '/config/database.php';
 function loginError($message)
 {
     $_SESSION['login_error'] = $message;
-
     header("Location: login.php");
     exit();
 }
@@ -38,8 +36,6 @@ if (empty($_GET['code'])) {
 }
 
 try {
-
-    // Configure Google client
     $client = new Google\Client();
 
     $client->setAuthConfig(
@@ -57,9 +53,7 @@ try {
     ]);
 
     // Exchange authorization code for token
-    $token = $client->fetchAccessTokenWithAuthCode(
-        $_GET['code']
-    );
+    $token = $client->fetchAccessTokenWithAuthCode($_GET['code']);
 
     if (
         isset($token['error']) ||
@@ -68,7 +62,7 @@ try {
         loginError("Unable to verify your Google account.");
     }
 
-    // Verify Google's ID token
+    // Verify Google ID token
     $payload = $client->verifyIdToken($token['id_token']);
 
     if (!$payload) {
@@ -79,33 +73,21 @@ try {
     $email = $payload['email'] ?? '';
     $emailVerified = $payload['email_verified'] ?? false;
 
-    if (
-        empty($email) ||
-        $emailVerified !== true
-    ) {
+    if (empty($email) || $emailVerified !== true) {
         loginError("Please use a verified Google email address.");
     }
 
-    // Find registered student using Google email
-$stmt = $pdo->prepare("
-    SELECT student_id, student_number, full_name, email
-    FROM students
-    WHERE LOWER(TRIM(email)) = LOWER(TRIM(?))
-    LIMIT 1
-");
-
-$stmt->execute([$email]);
-$student = $stmt->fetch(PDO::FETCH_ASSOC);
-
-if (!$student) {
-    die("Your Google email is not registered. Please contact the administrator.");
-}
+    // Find registered student
+    $stmt = $pdo->prepare("
+        SELECT student_id, student_number, full_name, email
+        FROM students
+        WHERE LOWER(TRIM(email)) = LOWER(TRIM(?))
+        LIMIT 1
+    ");
 
     $stmt->execute([$email]);
-
     $student = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    // Do not automatically register unknown Google accounts
     if (!$student) {
         loginError(
             "Your Google email is not registered. Please contact the administrator."
@@ -120,14 +102,10 @@ if (!$student) {
     $_SESSION['full_name'] = $student['full_name'];
     $_SESSION['role'] = 'student';
 
-    // Redirect to voting page
     header("Location: vote.php");
     exit();
 
 } catch (Throwable $e) {
-
     error_log("Google OAuth Error: " . $e->getMessage());
-
     loginError("Google login failed. Please try again.");
-
 }

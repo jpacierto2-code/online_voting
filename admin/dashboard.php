@@ -1,10 +1,13 @@
-
 <?php
 session_start();
-require '../config/database.php';
+
+require_once __DIR__ . '/../config/database.php';
 
 // Admin authentication
-if (!isset($_SESSION['admin_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
+if (
+    !isset($_SESSION['admin_id']) ||
+    ($_SESSION['role'] ?? '') !== 'admin'
+) {
     header("Location: ../login.php");
     exit();
 }
@@ -18,6 +21,7 @@ if (empty($_SESSION['csrf_token'])) {
 $stmt = $pdo->query("SELECT * FROM voting_settings LIMIT 1");
 $settings = $stmt->fetch(PDO::FETCH_ASSOC);
 
+// Create default settings if none exist
 if (!$settings) {
     $pdo->exec("
         INSERT INTO voting_settings (is_open, results_published)
@@ -31,12 +35,16 @@ if (!$settings) {
 // Handle admin actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    if (!hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'] ?? '')) {
+    $submittedToken = $_POST['csrf_token'] ?? '';
+
+    if (
+        !is_string($submittedToken) ||
+        !hash_equals($_SESSION['csrf_token'], $submittedToken)
+    ) {
         die("Invalid request. Please refresh the page.");
     }
 
     if (isset($_POST['toggle_voting'])) {
-
         $newStatus = $settings['is_open'] ? 0 : 1;
 
         $stmt = $pdo->prepare("
@@ -45,11 +53,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             WHERE setting_id = ?
         ");
 
-        $stmt->execute([$newStatus, $settings['setting_id']]);
+        $stmt->execute([
+            $newStatus,
+            $settings['setting_id']
+        ]);
     }
 
     if (isset($_POST['toggle_results'])) {
-
         $newStatus = $settings['results_published'] ? 0 : 1;
 
         $stmt = $pdo->prepare("
@@ -58,7 +68,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             WHERE setting_id = ?
         ");
 
-        $stmt->execute([$newStatus, $settings['setting_id']]);
+        $stmt->execute([
+            $newStatus,
+            $settings['setting_id']
+        ]);
     }
 
     header("Location: dashboard.php");
@@ -103,10 +116,13 @@ $noPercent = $totalVotes > 0
 $leadingOption = $yesVotes > $noVotes
     ? 'YES'
     : ($noVotes > $yesVotes ? 'NO' : 'Tied');
+
+$adminUsername = $_SESSION['username'] ?? 'Administrator';
 ?>
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -116,7 +132,6 @@ $leadingOption = $yesVotes > $noVotes
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 
 <style>
-
 * {
     margin: 0;
     padding: 0;
@@ -251,7 +266,7 @@ body {
     font-weight: 600;
 }
 
-/* WELCOME SECTION */
+/* WELCOME */
 .welcome-section {
     background: linear-gradient(115deg, #2469b5, #143e73);
     color: white;
@@ -428,6 +443,10 @@ body {
     height: 175px;
     border-radius: 50%;
     margin: 15px auto 25px;
+    background: conic-gradient(
+        #7185e8 <?php echo $participation; ?>%,
+        #edf0f6 <?php echo $participation; ?>%
+    );
     display: flex;
     align-items: center;
     justify-content: center;
@@ -497,7 +516,7 @@ body {
 .control-box p {
     color: #8996a8;
     font-size: 13px;
-    margin-bottom: 18px;
+    margin: 15px 0 18px;
     line-height: 1.6;
 }
 
@@ -508,7 +527,6 @@ body {
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.5px;
-    margin-bottom: 15px;
 }
 
 .open-status,
@@ -649,6 +667,7 @@ body {
     }
 }
 
+/* SMALL MOBILE */
 @media (max-width: 480px) {
     .stats-grid {
         grid-template-columns: 1fr;
@@ -671,7 +690,6 @@ body {
         align-items: flex-start;
     }
 }
-
 </style>
 </head>
 
@@ -710,6 +728,7 @@ body {
         </a>
 
         <div class="sidebar-bottom">
+
             <div class="sidebar-label">ACCOUNT</div>
 
             <a href="../logout.php" class="logout-link">
@@ -720,8 +739,11 @@ body {
             <div class="admin-profile">
                 <i class="fas fa-user-shield"></i>
                 Administrator<br>
-                <strong><?php echo htmlspecialchars($_SESSION['username']); ?></strong>
+                <strong>
+                    <?php echo htmlspecialchars($adminUsername, ENT_QUOTES, 'UTF-8'); ?>
+                </strong>
             </div>
+
         </div>
 
     </aside>
@@ -743,7 +765,11 @@ body {
 
         <!-- WELCOME -->
         <section class="welcome-section">
-            <h2>Welcome back, <?php echo htmlspecialchars($_SESSION['username']); ?>!</h2>
+            <h2>
+                Welcome back,
+                <?php echo htmlspecialchars($adminUsername, ENT_QUOTES, 'UTF-8'); ?>!
+            </h2>
+
             <p>
                 Manage student accounts, monitor voting participation,
                 and control the voting process from your dashboard.
@@ -803,18 +829,28 @@ body {
         <section class="dashboard-grid">
 
             <div class="panel">
-                <h3><i class="fas fa-poll"></i> Vote Distribution</h3>
-                <p class="panel-subtitle">Current YES and NO vote totals</p>
+                <h3>
+                    <i class="fas fa-poll"></i>
+                    Vote Distribution
+                </h3>
+
+                <p class="panel-subtitle">
+                    Current YES and NO vote totals
+                </p>
 
                 <div class="vote-row">
                     <div class="vote-info">
                         <strong>YES - Quiz Today</strong>
-                        <span><?php echo $yesVotes; ?> votes (<?php echo $yesPercent; ?>%)</span>
+                        <span>
+                            <?php echo $yesVotes; ?> votes
+                            (<?php echo $yesPercent; ?>%)
+                        </span>
                     </div>
 
                     <div class="progress-track">
-                        <div class="progress-fill yes-fill"
-                             style="width: <?php echo $yesPercent; ?>%">
+                        <div
+                            class="progress-fill yes-fill"
+                            style="width: <?php echo $yesPercent; ?>%">
                         </div>
                     </div>
                 </div>
@@ -822,12 +858,16 @@ body {
                 <div class="vote-row">
                     <div class="vote-info">
                         <strong>NO - Quiz Tomorrow</strong>
-                        <span><?php echo $noVotes; ?> votes (<?php echo $noPercent; ?>%)</span>
+                        <span>
+                            <?php echo $noVotes; ?> votes
+                            (<?php echo $noPercent; ?>%)
+                        </span>
                     </div>
 
                     <div class="progress-track">
-                        <div class="progress-fill no-fill"
-                             style="width: <?php echo $noPercent; ?>%">
+                        <div
+                            class="progress-fill no-fill"
+                            style="width: <?php echo $noPercent; ?>%">
                         </div>
                     </div>
                 </div>
@@ -838,7 +878,10 @@ body {
             </div>
 
             <div class="panel">
-                <h3><i class="fas fa-chart-pie"></i> Participation Overview</h3>
+                <h3>
+                    <i class="fas fa-chart-pie"></i>
+                    Participation Overview
+                </h3>
 
                 <div class="participation-circle">
                     <div class="circle-inner">
@@ -865,14 +908,20 @@ body {
         <!-- VOTING CONTROLS -->
         <section class="panel">
 
-            <h3><i class="fas fa-sliders-h"></i> Voting Management</h3>
+            <h3>
+                <i class="fas fa-sliders-h"></i>
+                Voting Management
+            </h3>
+
             <p class="panel-subtitle">
                 Control voting availability and publication of results.
             </p>
 
             <div class="control-grid">
 
+                <!-- VOTING STATUS -->
                 <div class="control-box">
+
                     <h4>Voting Status</h4>
 
                     <?php if ($settings['is_open']): ?>
@@ -882,58 +931,86 @@ body {
                     <?php endif; ?>
 
                     <p>
-                        <?php echo $settings['is_open']
+                        <?php
+                        echo $settings['is_open']
                             ? 'Students can currently submit their votes.'
-                            : 'Students cannot currently submit their votes.'; ?>
+                            : 'Students cannot currently submit their votes.';
+                        ?>
                     </p>
 
-                    <form method="POST"
-                          onsubmit="return confirm('Are you sure you want to <?php echo $settings['is_open'] ? 'close' : 'open'; ?> voting?');">
+                    <form
+                        method="POST"
+                        action="dashboard.php"
+                        onsubmit="return confirm('Are you sure you want to <?php echo $settings['is_open'] ? 'close' : 'open'; ?> voting?');"
+                    >
 
-                        <input type="hidden" name="csrf_token"
-                               value="<?php echo htmlspecialchars($_SESSION['csrf_token']); ?>">
+                        <input
+                            type="hidden"
+                            name="csrf_token"
+                            value="<?php echo htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8'); ?>"
+                        >
 
-                        <button type="submit" name="toggle_voting"
-                                class="control-button <?php echo $settings['is_open'] ? 'close-button' : ''; ?>">
-
+                        <button
+                            type="submit"
+                            name="toggle_voting"
+                            class="control-button <?php echo $settings['is_open'] ? 'close-button' : ''; ?>"
+                        >
                             <i class="fas <?php echo $settings['is_open'] ? 'fa-lock' : 'fa-lock-open'; ?>"></i>
 
                             <?php echo $settings['is_open'] ? 'Close Voting' : 'Open Voting'; ?>
-
                         </button>
+
                     </form>
+
                 </div>
 
+                <!-- RESULTS PUBLICATION -->
                 <div class="control-box">
+
                     <h4>Results Publication</h4>
 
                     <?php if ($settings['results_published']): ?>
-                        <span class="status published-status">RESULTS PUBLISHED</span>
+                        <span class="status published-status">
+                            RESULTS PUBLISHED
+                        </span>
                     <?php else: ?>
-                        <span class="status hidden-status">RESULTS HIDDEN</span>
+                        <span class="status hidden-status">
+                            RESULTS HIDDEN
+                        </span>
                     <?php endif; ?>
 
                     <p>
-                        <?php echo $settings['results_published']
+                        <?php
+                        echo $settings['results_published']
                             ? 'Students can currently view the voting results.'
-                            : 'Voting results are currently hidden from students.'; ?>
+                            : 'Voting results are currently hidden from students.';
+                        ?>
                     </p>
 
-                    <form method="POST"
-                          onsubmit="return confirm('Are you sure you want to <?php echo $settings['results_published'] ? 'hide' : 'publish'; ?> the results?');">
+                    <form
+                        method="POST"
+                        action="dashboard.php"
+                        onsubmit="return confirm('Are you sure you want to <?php echo $settings['results_published'] ? 'hide' : 'publish'; ?> the results?');"
+                    >
 
-                        <input type="hidden" name="csrf_token"
-                               value="<?php echo htmlspecialchars($_SESSION['csrf_token']); ?>">
+                        <input
+                            type="hidden"
+                            name="csrf_token"
+                            value="<?php echo htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8'); ?>"
+                        >
 
-                        <button type="submit" name="toggle_results"
-                                class="control-button <?php echo $settings['results_published'] ? 'hide-button' : 'publish-button'; ?>">
-
+                        <button
+                            type="submit"
+                            name="toggle_results"
+                            class="control-button <?php echo $settings['results_published'] ? 'hide-button' : 'publish-button'; ?>"
+                        >
                             <i class="fas <?php echo $settings['results_published'] ? 'fa-eye-slash' : 'fa-eye'; ?>"></i>
 
                             <?php echo $settings['results_published'] ? 'Hide Results' : 'Publish Results'; ?>
-
                         </button>
+
                     </form>
+
                 </div>
 
             </div>
@@ -943,11 +1020,14 @@ body {
         <!-- QUICK LINKS -->
         <section class="panel summary-panel">
 
-            <h3><i class="fas fa-bolt"></i> Quick Access</h3>
+            <h3>
+                <i class="fas fa-bolt"></i>
+                Quick Access
+            </h3>
 
             <p>
                 <strong>Leading Option:</strong>
-                <?php echo $leadingOption; ?>
+                <?php echo htmlspecialchars($leadingOption, ENT_QUOTES, 'UTF-8'); ?>
             </p>
 
             <p>
@@ -961,17 +1041,22 @@ body {
             </p>
 
             <div class="dashboard-links">
+
                 <a href="students.php">
-                    <i class="fas fa-users"></i> Manage Students
+                    <i class="fas fa-users"></i>
+                    Manage Students
                 </a>
 
                 <a href="voted_students.php">
-                    <i class="fas fa-user-check"></i> Voted Students
+                    <i class="fas fa-user-check"></i>
+                    Voted Students
                 </a>
 
                 <a href="../results.php">
-                    <i class="fas fa-chart-bar"></i> View Results
+                    <i class="fas fa-chart-bar"></i>
+                    View Results
                 </a>
+
             </div>
 
         </section>

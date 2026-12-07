@@ -1,10 +1,9 @@
-
 <?php
 session_start();
 
 require_once __DIR__ . '/config/database.php';
 
-// Redirect if already logged in
+// Redirect users who are already logged in
 if (isset($_SESSION['role'])) {
     if ($_SESSION['role'] === 'admin') {
         header("Location: admin/dashboard.php");
@@ -17,7 +16,7 @@ if (isset($_SESSION['role'])) {
     }
 }
 
-// Get previous login error
+// Get login error
 $error = $_SESSION['login_error'] ?? '';
 unset($_SESSION['login_error']);
 
@@ -34,7 +33,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login_btn'])) {
     }
 
     try {
-
         // Check student account
         $stmt = $pdo->prepare("
             SELECT student_id, student_number, full_name, password
@@ -47,7 +45,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login_btn'])) {
         $student = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if ($student && password_verify($password, $student['password'])) {
-
             session_regenerate_id(true);
 
             $_SESSION['role'] = 'student';
@@ -71,7 +68,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login_btn'])) {
         $admin = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if ($admin && password_verify($password, $admin['password'])) {
-
             session_regenerate_id(true);
 
             $_SESSION['role'] = 'admin';
@@ -82,13 +78,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login_btn'])) {
             exit();
         }
 
-        // Invalid login
-        $_SESSION['login_error'] = "Invalid username or password.";
+        // Invalid credentials
+        $_SESSION['login_error'] = "Invalid student number, username, or password.";
         header("Location: login.php");
         exit();
 
     } catch (PDOException $e) {
-
         error_log("Login error: " . $e->getMessage());
 
         $_SESSION['login_error'] = "Unable to process login. Please try again.";
@@ -100,385 +95,347 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login_btn'])) {
 
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-<title>Login | Online Voting System</title>
+    <title>Login | Online Voting System</title>
 
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
-<style>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-* {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-}
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
 
-body {
-    min-height: 100vh;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    padding: 25px;
-    font-family: 'DM Sans', sans-serif;
-    color: #263b59;
+        body {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 25px;
+            font-family: 'DM Sans', sans-serif;
+            color: #263b59;
+            background:
+                radial-gradient(circle at 10% 15%, #d5e9ff 0, transparent 30%),
+                radial-gradient(circle at 90% 85%, #dce3ff 0, transparent 30%),
+                #f2f6fc;
+        }
 
-    background:
-        radial-gradient(circle at 10% 15%, #d5e9ff 0, transparent 30%),
-        radial-gradient(circle at 90% 85%, #dce3ff 0, transparent 30%),
-        #f2f6fc;
-}
+        .login-wrapper {
+            width: 100%;
+            max-width: 1000px;
+            min-height: 600px;
+            display: flex;
+            overflow: hidden;
+            background: #fff;
+            border: 1px solid rgba(255,255,255,0.8);
+            border-radius: 26px;
+            box-shadow: 0 25px 70px rgba(39,73,120,0.13);
+        }
 
-/* MAIN CONTAINER */
+        .welcome-panel {
+            width: 45%;
+            padding: 55px 45px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            color: white;
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(145deg, #173f75, #276db6 65%, #5196d5);
+        }
 
-.login-wrapper {
-    width: 100%;
-    max-width: 1000px;
-    min-height: 600px;
-    display: flex;
-    overflow: hidden;
-    background: #fff;
-    border: 1px solid rgba(255,255,255,0.8);
-    border-radius: 26px;
-    box-shadow: 0 25px 70px rgba(39,73,120,0.13);
-}
+        .welcome-panel::before {
+            content: "";
+            position: absolute;
+            width: 320px;
+            height: 320px;
+            border: 1px solid rgba(255,255,255,0.13);
+            border-radius: 50%;
+            top: -130px;
+            right: -130px;
+        }
 
-/* LEFT PANEL */
+        .welcome-panel::after {
+            content: "";
+            position: absolute;
+            width: 240px;
+            height: 240px;
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 50%;
+            bottom: -100px;
+            left: -100px;
+        }
 
-.welcome-panel {
-    width: 45%;
-    padding: 55px 45px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    color: white;
-    position: relative;
-    overflow: hidden;
+        .brand {
+            font-family: 'Outfit', sans-serif;
+            font-size: 17px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            margin-bottom: 75px;
+            position: relative;
+            z-index: 1;
+        }
 
-    background: linear-gradient(
-        145deg,
-        #173f75,
-        #276db6 65%,
-        #5196d5
-    );
-}
+        .brand span {
+            color: #a9d5ff;
+        }
 
-.welcome-panel::before {
-    content: "";
-    position: absolute;
-    width: 320px;
-    height: 320px;
-    border: 1px solid rgba(255,255,255,0.13);
-    border-radius: 50%;
-    top: -130px;
-    right: -130px;
-}
+        .vote-icon {
+            width: 85px;
+            height: 85px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 42px;
+            border-radius: 22px;
+            background: rgba(255,255,255,0.13);
+            border: 1px solid rgba(255,255,255,0.2);
+            margin-bottom: 30px;
+            position: relative;
+            z-index: 1;
+        }
 
-.welcome-panel::after {
-    content: "";
-    position: absolute;
-    width: 240px;
-    height: 240px;
-    border: 1px solid rgba(255,255,255,0.12);
-    border-radius: 50%;
-    bottom: -100px;
-    left: -100px;
-}
+        .welcome-panel h1 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 39px;
+            line-height: 1.2;
+            font-weight: 700;
+            margin-bottom: 20px;
+            position: relative;
+            z-index: 1;
+        }
 
-.brand {
-    font-family: 'Outfit', sans-serif;
-    font-size: 17px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    margin-bottom: 75px;
-    position: relative;
-    z-index: 1;
-}
+        .welcome-panel p {
+            font-size: 14px;
+            line-height: 1.9;
+            color: #d9eaff;
+            max-width: 330px;
+            position: relative;
+            z-index: 1;
+        }
 
-.brand span {
-    color: #a9d5ff;
-}
+        .welcome-footer {
+            margin-top: 75px;
+            font-size: 10px;
+            letter-spacing: 2px;
+            color: #c5e0ff;
+            position: relative;
+            z-index: 1;
+        }
 
-.vote-icon {
-    width: 85px;
-    height: 85px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    font-size: 42px;
-    border-radius: 22px;
-    background: rgba(255,255,255,0.13);
-    border: 1px solid rgba(255,255,255,0.2);
-    margin-bottom: 30px;
-    position: relative;
-    z-index: 1;
-}
+        .form-panel {
+            width: 55%;
+            padding: 65px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
 
-.welcome-panel h1 {
-    font-family: 'Outfit', sans-serif;
-    font-size: 39px;
-    line-height: 1.2;
-    font-weight: 700;
-    margin-bottom: 20px;
-    position: relative;
-    z-index: 1;
-}
+        .form-panel h2 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 34px;
+            color: #1d3555;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
 
-.welcome-panel p {
-    font-size: 14px;
-    line-height: 1.9;
-    color: #d9eaff;
-    max-width: 330px;
-    position: relative;
-    z-index: 1;
-}
+        .subtitle {
+            color: #8a9bb0;
+            font-size: 14px;
+            margin-bottom: 38px;
+            line-height: 1.6;
+        }
 
-.welcome-footer {
-    margin-top: 75px;
-    font-size: 10px;
-    letter-spacing: 2px;
-    color: #c5e0ff;
-    position: relative;
-    z-index: 1;
-}
+        .error-message {
+            background: #fff1f1;
+            color: #d34b56;
+            border: 1px solid #ffdddd;
+            padding: 14px 16px;
+            border-radius: 11px;
+            font-size: 13px;
+            margin-bottom: 22px;
+        }
 
-/* RIGHT PANEL */
+        label {
+            display: block;
+            color: #344b68;
+            font-size: 12px;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
 
-.form-panel {
-    width: 55%;
-    padding: 65px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-}
+        input {
+            width: 100%;
+            height: 52px;
+            padding: 0 17px;
+            margin-bottom: 23px;
+            border: 1px solid #e2eaf3;
+            border-radius: 11px;
+            background: #f8faff;
+            color: #263b59;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 13px;
+            outline: none;
+            transition: all 0.25s ease;
+        }
 
-.form-panel h2 {
-    font-family: 'Outfit', sans-serif;
-    font-size: 34px;
-    color: #1d3555;
-    font-weight: 700;
-    margin-bottom: 10px;
-}
+        input::placeholder {
+            color: #a6b2c2;
+        }
 
-.subtitle {
-    color: #8a9bb0;
-    font-size: 14px;
-    margin-bottom: 38px;
-    line-height: 1.6;
-}
+        input:focus {
+            background: white;
+            border-color: #4b8fd1;
+            box-shadow: 0 0 0 4px rgba(75,143,209,0.11);
+        }
 
-/* ERROR MESSAGE */
+        .login-button {
+            width: 100%;
+            height: 53px;
+            border: none;
+            border-radius: 11px;
+            color: white;
+            background: linear-gradient(110deg, #286cba, #438fdb);
+            font-family: 'DM Sans', sans-serif;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 7px 17px rgba(40,108,186,0.2);
+            transition: all 0.25s ease;
+        }
 
-.error-message {
-    background: #fff1f1;
-    color: #d34b56;
-    border: 1px solid #ffdddd;
-    padding: 14px 16px;
-    border-radius: 11px;
-    font-size: 13px;
-    margin-bottom: 22px;
-}
+        .login-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 22px rgba(40,108,186,0.28);
+        }
 
-/* INPUT FIELDS */
+        .divider {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin: 28px 0;
+            color: #a1adbd;
+            font-size: 11px;
+        }
 
-label {
-    display: block;
-    color: #344b68;
-    font-size: 12px;
-    font-weight: 700;
-    margin-bottom: 10px;
-}
+        .divider::before,
+        .divider::after {
+            content: "";
+            height: 1px;
+            flex: 1;
+            background: #e9eef5;
+        }
 
-input {
-    width: 100%;
-    height: 52px;
-    padding: 0 17px;
-    margin-bottom: 23px;
-    border: 1px solid #e2eaf3;
-    border-radius: 11px;
-    background: #f8faff;
-    color: #263b59;
-    font-family: 'DM Sans', sans-serif;
-    font-size: 13px;
-    outline: none;
-    transition: all 0.25s ease;
-}
+        .google-button {
+            width: 100%;
+            height: 51px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            border: 1px solid #e2eaf3;
+            border-radius: 11px;
+            background: white;
+            color: #40546d;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.25s ease;
+        }
 
-input::placeholder {
-    color: #a6b2c2;
-}
+        .google-button:hover {
+            background: #f6f9fd;
+            border-color: #b8cce3;
+            transform: translateY(-1px);
+        }
 
-input:focus {
-    background: white;
-    border-color: #4b8fd1;
-    box-shadow: 0 0 0 4px rgba(75,143,209,0.11);
-}
+        .google-button img {
+            width: 19px;
+            height: 19px;
+        }
 
-/* LOGIN BUTTON */
+        .security-note {
+            margin-top: 38px;
+            text-align: center;
+            font-size: 11px;
+            color: #9baabd;
+        }
 
-.login-button {
-    width: 100%;
-    height: 53px;
-    border: none;
-    border-radius: 11px;
-    color: white;
+        @media (max-width: 800px) {
+            .login-wrapper {
+                max-width: 520px;
+                flex-direction: column;
+            }
 
-    background: linear-gradient(
-        110deg,
-        #286cba,
-        #438fdb
-    );
+            .welcome-panel,
+            .form-panel {
+                width: 100%;
+            }
 
-    font-family: 'DM Sans', sans-serif;
-    font-size: 14px;
-    font-weight: 700;
-    cursor: pointer;
-    box-shadow: 0 7px 17px rgba(40,108,186,0.2);
-    transition: all 0.25s ease;
-}
+            .welcome-panel {
+                padding: 35px;
+            }
 
-.login-button:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 10px 22px rgba(40,108,186,0.28);
-}
+            .brand {
+                margin-bottom: 30px;
+            }
 
-.login-button:active {
-    transform: translateY(0);
-}
+            .vote-icon {
+                width: 65px;
+                height: 65px;
+                font-size: 32px;
+                margin-bottom: 20px;
+            }
 
-/* DIVIDER */
+            .welcome-panel h1 {
+                font-size: 30px;
+            }
 
-.divider {
-    display: flex;
-    align-items: center;
-    gap: 15px;
-    margin: 28px 0;
-    color: #a1adbd;
-    font-size: 11px;
-}
+            .welcome-footer {
+                margin-top: 30px;
+            }
 
-.divider::before,
-.divider::after {
-    content: "";
-    height: 1px;
-    flex: 1;
-    background: #e9eef5;
-}
+            .form-panel {
+                padding: 45px 35px;
+            }
+        }
 
-/* GOOGLE BUTTON */
+        @media (max-width: 480px) {
+            body {
+                padding: 12px;
+            }
 
-.google-button {
-    width: 100%;
-    height: 51px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    border: 1px solid #e2eaf3;
-    border-radius: 11px;
-    background: white;
-    color: #40546d;
-    text-decoration: none;
-    font-size: 13px;
-    font-weight: 600;
-    transition: all 0.25s ease;
-}
+            .login-wrapper {
+                border-radius: 18px;
+            }
 
-.google-button:hover {
-    background: #f6f9fd;
-    border-color: #b8cce3;
-    transform: translateY(-1px);
-}
+            .welcome-panel {
+                padding: 28px;
+            }
 
-/* FOOTER */
+            .form-panel {
+                padding: 35px 25px;
+            }
 
-.security-note {
-    margin-top: 38px;
-    text-align: center;
-    font-size: 11px;
-    color: #9baabd;
-}
-
-/* RESPONSIVE DESIGN */
-
-@media (max-width: 800px) {
-
-    .login-wrapper {
-        max-width: 520px;
-        flex-direction: column;
-    }
-
-    .welcome-panel,
-    .form-panel {
-        width: 100%;
-    }
-
-    .welcome-panel {
-        padding: 35px;
-    }
-
-    .brand {
-        margin-bottom: 30px;
-    }
-
-    .vote-icon {
-        width: 65px;
-        height: 65px;
-        font-size: 32px;
-        margin-bottom: 20px;
-    }
-
-    .welcome-panel h1 {
-        font-size: 30px;
-    }
-
-    .welcome-footer {
-        margin-top: 30px;
-    }
-
-    .form-panel {
-        padding: 45px 35px;
-    }
-}
-
-@media (max-width: 480px) {
-
-    body {
-        padding: 12px;
-    }
-
-    .login-wrapper {
-        border-radius: 18px;
-    }
-
-    .welcome-panel {
-        padding: 28px;
-    }
-
-    .form-panel {
-        padding: 35px 25px;
-    }
-
-    .form-panel h2 {
-        font-size: 29px;
-    }
-}
-
-</style>
+            .form-panel h2 {
+                font-size: 29px;
+            }
+        }
+    </style>
 </head>
 
 <body>
 
 <div class="login-wrapper">
 
-    <!-- LEFT PANEL -->
-
     <div class="welcome-panel">
-
         <div class="brand">
             ONLINE <span>VOTING</span> SYSTEM
         </div>
@@ -495,10 +452,7 @@ input:focus {
         <div class="welcome-footer">
             SECURE &nbsp; • &nbsp; SIMPLE &nbsp; • &nbsp; TRANSPARENT
         </div>
-
     </div>
-
-    <!-- RIGHT PANEL -->
 
     <div class="form-panel">
 
@@ -508,17 +462,11 @@ input:focus {
             Enter your account details to access the system.
         </p>
 
-        <!-- ERROR MESSAGE -->
-
         <?php if (!empty($error)): ?>
-
             <div class="error-message">
                 <?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?>
             </div>
-
         <?php endif; ?>
-
-        <!-- LOGIN FORM -->
 
         <form method="POST" action="login.php">
 
@@ -531,21 +479,19 @@ input:focus {
                 id="login"
                 name="login"
                 placeholder="Enter your student number or username"
-                autocomplete="username"
                 required
+                autocomplete="username"
             >
 
-            <label for="password">
-                Password
-            </label>
+            <label for="password">Password</label>
 
             <input
                 type="password"
                 id="password"
                 name="password"
                 placeholder="Enter your password"
-                autocomplete="current-password"
                 required
+                autocomplete="current-password"
             >
 
             <button
@@ -558,17 +504,15 @@ input:focus {
 
         </form>
 
-        <!-- GOOGLE LOGIN -->
-
-        <div class="divider">
-            OR
-        </div>
+        <div class="divider">OR</div>
 
         <a href="google-redirect.php" class="google-button">
+            <img
+                src="https://developers.google.com/identity/images/g-logo.png"
+                alt="Google logo"
+            >
             Continue with Google
         </a>
-
-        <!-- SECURITY FOOTER -->
 
         <p class="security-note">
             🔒 Your account and voting information are protected.
