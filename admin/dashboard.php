@@ -1,61 +1,87 @@
 
 <?php
 session_start();
-require_once '../config/database.php';
+require '../config/database.php';
 
-// Admin authentication
+// Check administrator login
 if (!isset($_SESSION['admin_id']) || $_SESSION['role'] !== 'admin') {
     header("Location: ../login.php");
     exit();
 }
 
-// Total registered students
-$totalStudents = $pdo->query("
-    SELECT COUNT(*) FROM students
-")->fetchColumn();
+// Get voting settings
+$stmt = $pdo->query("SELECT * FROM voting_settings LIMIT 1");
+$settings = $stmt->fetch(PDO::FETCH_ASSOC);
 
-// Total votes
-$totalVotes = $pdo->query("
-    SELECT COUNT(*) FROM votes
-")->fetchColumn();
+if (!$settings) {
+    $pdo->exec("INSERT INTO voting_settings (is_open, results_published) VALUES (1, 0)");
+    $stmt = $pdo->query("SELECT * FROM voting_settings LIMIT 1");
+    $settings = $stmt->fetch(PDO::FETCH_ASSOC);
+}
 
-// YES votes
-$yesVotes = $pdo->query("
-    SELECT COUNT(*) FROM votes
-    WHERE vote_option = 'YES'
-")->fetchColumn();
+$settingId = $settings['setting_id'];
 
-// NO votes
-$noVotes = $pdo->query("
-    SELECT COUNT(*) FROM votes
-    WHERE vote_option = 'NO'
-")->fetchColumn();
+// Handle administrator actions
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-// Students who have not voted
+    if (isset($_POST['toggle_voting'])) {
+        $newStatus = $settings['is_open'] ? 0 : 1;
+
+        $stmt = $pdo->prepare(
+            "UPDATE voting_settings SET is_open = ? WHERE setting_id = ?"
+        );
+        $stmt->execute([$newStatus, $settingId]);
+    }
+
+    if (isset($_POST['toggle_results'])) {
+        $newStatus = $settings['results_published'] ? 0 : 1;
+
+        $stmt = $pdo->prepare(
+            "UPDATE voting_settings SET results_published = ? WHERE setting_id = ?"
+        );
+        $stmt->execute([$newStatus, $settingId]);
+    }
+
+    header("Location: dashboard.php");
+    exit();
+}
+
+// Get updated settings
+$stmt = $pdo->query("SELECT * FROM voting_settings LIMIT 1");
+$settings = $stmt->fetch(PDO::FETCH_ASSOC);
+
+// Get statistics
+$totalStudents = (int) $pdo->query(
+    "SELECT COUNT(*) FROM students"
+)->fetchColumn();
+
+$totalVotes = (int) $pdo->query(
+    "SELECT COUNT(*) FROM votes"
+)->fetchColumn();
+
 $notVoted = max(0, $totalStudents - $totalVotes);
 
-// Participation percentage
 $participation = $totalStudents > 0
     ? round(($totalVotes / $totalStudents) * 100)
     : 0;
 
-// Vote percentages
-$yesPercentage = $totalVotes > 0
-    ? round(($yesVotes / $totalVotes) * 100)
+$yesVotes = (int) $pdo->query(
+    "SELECT COUNT(*) FROM votes WHERE vote_option = 'YES'"
+)->fetchColumn();
+
+$noVotes = (int) $pdo->query(
+    "SELECT COUNT(*) FROM votes WHERE vote_option = 'NO'"
+)->fetchColumn();
+
+$totalRecordedVotes = $yesVotes + $noVotes;
+
+$yesPercent = $totalRecordedVotes > 0
+    ? round(($yesVotes / $totalRecordedVotes) * 100)
     : 0;
 
-$noPercentage = $totalVotes > 0
-    ? round(($noVotes / $totalVotes) * 100)
+$noPercent = $totalRecordedVotes > 0
+    ? round(($noVotes / $totalRecordedVotes) * 100)
     : 0;
-
-// Determine leading option
-if ($yesVotes > $noVotes) {
-    $leadingOption = "YES - Quiz Today";
-} elseif ($noVotes > $yesVotes) {
-    $leadingOption = "NO - Quiz Tomorrow";
-} else {
-    $leadingOption = "Tied";
-}
 ?>
 
 <!DOCTYPE html>
@@ -63,270 +89,239 @@ if ($yesVotes > $noVotes) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Admin Dashboard | Online Voting System</title>
-
+    <title>Admin Dashboard</title>
     <link rel="stylesheet" href="../css/style.css">
+
+    <style>
+        .admin-container {
+            max-width: 1100px;
+            margin: 30px auto;
+            padding: 20px;
+        }
+
+        .admin-card {
+            background: white;
+            padding: 22px;
+            margin-bottom: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        .admin-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px;
+        }
+
+        .admin-stat {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        .admin-stat h2 {
+            margin: 8px 0 0;
+            color: #1769aa;
+        }
+
+        .admin-button {
+            display: inline-block;
+            padding: 11px 18px;
+            border: none;
+            border-radius: 6px;
+            color: white;
+            background: #1769aa;
+            cursor: pointer;
+            text-decoration: none;
+            margin: 5px 5px 5px 0;
+            font-size: 14px;
+        }
+
+        .admin-button:hover {
+            opacity: 0.85;
+        }
+
+        .close-button {
+            background: #dc3545;
+        }
+
+        .publish-button {
+            background: #198754;
+        }
+
+        .status-open {
+            color: #198754;
+            font-weight: bold;
+        }
+
+        .status-closed {
+            color: #dc3545;
+            font-weight: bold;
+        }
+
+        .progress-track {
+            background: #e9ecef;
+            height: 14px;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 8px 0 15px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #1769aa;
+        }
+
+        .yes-fill {
+            background: #198754;
+        }
+
+        .no-fill {
+            background: #dc3545;
+        }
+
+        .admin-navigation {
+            background: #0d4f87;
+            padding: 16px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .admin-navigation a {
+            color: white;
+            text-decoration: none;
+            margin-right: 18px;
+        }
+
+        .admin-navigation a:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 600px) {
+            .admin-container {
+                padding: 12px;
+            }
+
+            .admin-navigation {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+        }
+    </style>
 </head>
-<body class="admin-body">
 
-<div class="admin-layout">
+<body>
 
-    <!-- SIDEBAR -->
-    <aside class="admin-sidebar">
+<nav class="admin-navigation">
+    <strong style="color:white;">Online Voting System</strong>
 
-        <div class="sidebar-brand">
-            <div class="brand-icon">V</div>
-            <div>
-                <h2>Online Voting</h2>
-                <span>Administration</span>
-            </div>
+    <div>
+        <a href="dashboard.php">Dashboard</a>
+        <a href="../results.php">Results</a>
+        <a href="voted_students.php">Voted Students</a>
+        <a href="../logout.php">Logout</a>
+    </div>
+</nav>
+
+<div class="admin-container">
+
+    <h1>Administrator Dashboard</h1>
+    <p>Welcome, <?php echo htmlspecialchars($_SESSION['username']); ?>!</p>
+
+    <div class="admin-card">
+        <h2>Voting Control</h2>
+
+        <p>
+            Voting status:
+            <?php if ($settings['is_open']): ?>
+                <span class="status-open">OPEN</span>
+            <?php else: ?>
+                <span class="status-closed">CLOSED</span>
+            <?php endif; ?>
+        </p>
+
+        <form method="POST">
+            <button type="submit"
+                    name="toggle_voting"
+                    class="admin-button <?php echo $settings['is_open'] ? 'close-button' : ''; ?>"
+                    onclick="return confirm('Are you sure you want to <?php echo $settings['is_open'] ? 'close' : 'open'; ?> voting?');">
+                <?php echo $settings['is_open'] ? 'Close Voting' : 'Open Voting'; ?>
+            </button>
+        </form>
+
+        <hr>
+
+        <h3>Voting Results Publication</h3>
+
+        <p>
+            Results:
+            <strong>
+                <?php echo $settings['results_published'] ? 'PUBLISHED' : 'HIDDEN'; ?>
+            </strong>
+        </p>
+
+        <form method="POST">
+            <button type="submit"
+                    name="toggle_results"
+                    class="admin-button publish-button"
+                    onclick="return confirm('Are you sure you want to change the results publication status?');">
+                <?php echo $settings['results_published'] ? 'Hide Results' : 'Publish Results'; ?>
+            </button>
+        </form>
+    </div>
+
+    <div class="admin-stats">
+
+        <div class="admin-stat">
+            <p>Total Students</p>
+            <h2><?php echo $totalStudents; ?></h2>
         </div>
 
-        <div class="sidebar-label">MAIN MENU</div>
-
-        <nav class="sidebar-nav">
-
-            <a href="dashboard.php" class="active">
-                <span>▦</span> Dashboard
-            </a>
-
-            <a href="../results.php">
-                <span>▤</span> Voting Results
-            </a>
-
-            <a href="../vote.php">
-                <span>☑</span> Voting Page
-            </a>
-
-        </nav>
-
-        <div class="sidebar-bottom">
-            <div class="admin-profile">
-                <div class="profile-icon">A</div>
-                <div>
-                    <strong><?= htmlspecialchars($_SESSION['username']) ?></strong>
-                    <small>Administrator</small>
-                </div>
-            </div>
-
-            <a href="../logout.php" class="sidebar-logout">
-                Logout
-            </a>
+        <div class="admin-stat">
+            <p>Total Votes</p>
+            <h2><?php echo $totalVotes; ?></h2>
         </div>
 
-    </aside>
+        <div class="admin-stat">
+            <p>Students Not Voted</p>
+            <h2><?php echo $notVoted; ?></h2>
+        </div>
 
-    <!-- MAIN CONTENT -->
-    <main class="admin-main">
+        <div class="admin-stat">
+            <p>Participation</p>
+            <h2><?php echo $participation; ?>%</h2>
+        </div>
 
-        <header class="admin-topbar">
-            <div>
-                <h1>Dashboard</h1>
-                <p>Overview of your classroom voting activity.</p>
-            </div>
+    </div>
 
-            <div class="admin-status">
-                <span class="status-dot"></span>
-                Admin Account
-            </div>
-        </header>
+    <div class="admin-card">
+        <h2>Voting Progress</h2>
 
-        <section class="welcome-section">
-            <div>
-                <h2>Welcome back, <?= htmlspecialchars($_SESSION['username']) ?>!</h2>
-                <p>Here's the current summary of the quiz voting.</p>
-            </div>
-            <div class="welcome-icon">📊</div>
-        </section>
+        <p>YES: <?php echo $yesVotes; ?> votes (<?php echo $yesPercent; ?>%)</p>
+        <div class="progress-track">
+            <div class="progress-fill yes-fill"
+                 style="width: <?php echo $yesPercent; ?>%"></div>
+        </div>
 
-        <!-- STATISTICS -->
-        <section class="stats-grid">
+        <p>NO: <?php echo $noVotes; ?> votes (<?php echo $noPercent; ?>%)</p>
+        <div class="progress-track">
+            <div class="progress-fill no-fill"
+                 style="width: <?php echo $noPercent; ?>%"></div>
+        </div>
+    </div>
 
-            <div class="stat-card">
-                <div class="stat-top">
-                    <span>Registered Students</span>
-                    <div class="stat-icon blue">♙</div>
-                </div>
-                <h2><?= number_format($totalStudents) ?></h2>
-                <p>Total student accounts</p>
-            </div>
+    <div class="admin-card">
+        <h2>Voter Monitoring</h2>
+        <p>View the students who have already submitted their votes without displaying their answers.</p>
 
-            <div class="stat-card">
-                <div class="stat-top">
-                    <span>Total Votes</span>
-                    <div class="stat-icon purple">✓</div>
-                </div>
-                <h2><?= number_format($totalVotes) ?></h2>
-                <p>Successfully submitted</p>
-            </div>
-
-            <div class="stat-card">
-                <div class="stat-top">
-                    <span>Not Yet Voted</span>
-                    <div class="stat-icon orange">◷</div>
-                </div>
-                <h2><?= number_format($notVoted) ?></h2>
-                <p>Students remaining</p>
-            </div>
-
-            <div class="stat-card">
-                <div class="stat-top">
-                    <span>Participation</span>
-                    <div class="stat-icon green">%</div>
-                </div>
-                <h2><?= $participation ?>%</h2>
-                <p>Student participation rate</p>
-            </div>
-
-        </section>
-
-        <!-- VOTING RESULTS -->
-        <section class="dashboard-grid">
-
-            <div class="panel results-panel">
-
-                <div class="panel-heading">
-                    <div>
-                        <h2>Voting Results</h2>
-                        <p>Current vote distribution</p>
-                    </div>
-                    <span class="live-label">LIVE TOTALS</span>
-                </div>
-
-                <div class="poll-question">
-                    Should we have the quiz today or tomorrow?
-                </div>
-
-                <div class="vote-option">
-
-                    <div class="vote-info">
-                        <div>
-                            <span class="vote-indicator yes-indicator"></span>
-                            <strong>YES</strong>
-                            <small>Have the quiz today</small>
-                        </div>
-
-                        <strong><?= number_format($yesVotes) ?> votes</strong>
-                    </div>
-
-                    <div class="progress-track">
-                        <div class="progress-fill yes-fill"
-                             style="width: <?= $yesPercentage ?>%;">
-                        </div>
-                    </div>
-
-                    <div class="percentage">
-                        <?= $yesPercentage ?>%
-                    </div>
-
-                </div>
-
-                <div class="vote-option">
-
-                    <div class="vote-info">
-                        <div>
-                            <span class="vote-indicator no-indicator"></span>
-                            <strong>NO</strong>
-                            <small>Have the quiz tomorrow</small>
-                        </div>
-
-                        <strong><?= number_format($noVotes) ?> votes</strong>
-                    </div>
-
-                    <div class="progress-track">
-                        <div class="progress-fill no-fill"
-                             style="width: <?= $noPercentage ?>%;">
-                        </div>
-                    </div>
-
-                    <div class="percentage">
-                        <?= $noPercentage ?>%
-                    </div>
-
-                </div>
-
-                <div class="results-footer">
-                    <span>Total votes collected</span>
-                    <strong><?= number_format($totalVotes) ?></strong>
-                </div>
-
-            </div>
-
-            <!-- PARTICIPATION -->
-            <div class="panel participation-panel">
-
-                <div class="panel-heading">
-                    <div>
-                        <h2>Participation</h2>
-                        <p>Student voting progress</p>
-                    </div>
-                </div>
-
-                <div class="participation-circle"
-                     style="--progress: <?= $participation * 3.6 ?>deg;">
-
-                    <div class="circle-inner">
-                        <strong><?= $participation ?>%</strong>
-                        <small>Participation</small>
-                    </div>
-
-                </div>
-
-                <div class="participation-details">
-
-                    <div>
-                        <span class="detail-dot voted-dot"></span>
-                        Students Voted
-                        <strong><?= number_format($totalVotes) ?></strong>
-                    </div>
-
-                    <div>
-                        <span class="detail-dot pending-dot"></span>
-                        Not Yet Voted
-                        <strong><?= number_format($notVoted) ?></strong>
-                    </div>
-
-                </div>
-
-            </div>
-
-        </section>
-
-        <!-- SUMMARY -->
-        <section class="panel summary-panel">
-
-            <h2>Voting Summary</h2>
-
-            <div class="summary-content">
-                <div>
-                    <span>Leading Option</span>
-                    <strong><?= htmlspecialchars($leadingOption) ?></strong>
-                </div>
-
-                <div>
-                    <span>Total Registered Students</span>
-                    <strong><?= number_format($totalStudents) ?></strong>
-                </div>
-
-                <div>
-                    <span>Total Votes Submitted</span>
-                    <strong><?= number_format($totalVotes) ?></strong>
-                </div>
-            </div>
-
-            <a href="../results.php" class="dashboard-button">
-                View Full Results →
-            </a>
-
-        </section>
-
-        <footer class="admin-footer">
-            Online Voting System &copy; <?= date('Y') ?>.
-            All rights reserved.
-        </footer>
-
-    </main>
+        <a href="voted_students.php" class="admin-button">
+            View Voted Students
+        </a>
+    </div>
 
 </div>
 
