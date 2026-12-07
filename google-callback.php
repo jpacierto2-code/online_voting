@@ -87,12 +87,19 @@ try {
     }
 
     // Find registered student using Google email
-    $stmt = $pdo->prepare("
-        SELECT student_id, student_number, full_name, email
-        FROM students
-        WHERE email = ?
-        LIMIT 1
-    ");
+$stmt = $pdo->prepare("
+    SELECT student_id, student_number, full_name, email
+    FROM students
+    WHERE LOWER(TRIM(email)) = LOWER(TRIM(?))
+    LIMIT 1
+");
+
+$stmt->execute([$email]);
+$student = $stmt->fetch(PDO::FETCH_ASSOC);
+
+if (!$student) {
+    die("Your Google email is not registered. Please contact the administrator.");
+}
 
     $stmt->execute([$email]);
 
