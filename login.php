@@ -3,15 +3,17 @@
 session_start();
 require_once 'config/database.php';
 
-$error = "";
+$error = '';
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    $student_number = trim($_POST['student_number'] ?? '');
+    $login = trim($_POST['student_number'] ?? '');
     $password = $_POST['password'] ?? '';
 
-    if ($student_number === '' || $password === '') {
-        $error = "Please enter your username and password.";
+    if ($login === '' || $password === '') {
+
+        $error = "Please enter your student number or admin username and password.";
+
     } else {
 
         // Check student account
@@ -19,9 +21,10 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             SELECT student_id, student_number, full_name, password
             FROM students
             WHERE student_number = ?
+            LIMIT 1
         ");
 
-        $stmt->execute([$student_number]);
+        $stmt->execute([$login]);
         $student = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if ($student && password_verify($password, $student['password'])) {
@@ -29,6 +32,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             session_regenerate_id(true);
 
             $_SESSION['student_id'] = $student['student_id'];
+            $_SESSION['student_number'] = $student['student_number'];
             $_SESSION['full_name'] = $student['full_name'];
             $_SESSION['role'] = 'student';
 
@@ -42,9 +46,10 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 SELECT admin_id, username, password
                 FROM admins
                 WHERE username = ?
+                LIMIT 1
             ");
 
-            $stmt->execute([$student_number]);
+            $stmt->execute([$login]);
             $admin = $stmt->fetch(PDO::FETCH_ASSOC);
 
             if ($admin && password_verify($password, $admin['password'])) {
@@ -59,7 +64,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 exit();
 
             } else {
-                $error = "Invalid username or password.";
+
+                $error = "Invalid student number, username, or password.";
+
             }
         }
     }
@@ -85,21 +92,22 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         <p>Login to access the voting system.</p>
 
-        <?php if ($error): ?>
+        <?php if (!empty($error)): ?>
             <div class="error-message">
-                <?= htmlspecialchars($error) ?>
+                <?php echo htmlspecialchars($error); ?>
             </div>
         <?php endif; ?>
 
-        <form method="POST">
+        <form method="POST" action="">
 
             <label>Student Number / Admin Username</label>
 
             <input
                 type="text"
                 name="student_number"
-                placeholder="Enter your username"
+                placeholder="Enter student number or username"
                 required
+                autocomplete="username"
             >
 
             <label>Password</label>
@@ -107,8 +115,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             <input
                 type="password"
                 name="password"
-                placeholder="Enter your password"
+                placeholder="Enter password"
                 required
+                autocomplete="current-password"
             >
 
             <button type="submit">Login</button>
