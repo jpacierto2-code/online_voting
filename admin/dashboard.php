@@ -224,6 +224,7 @@ $noPercent = $totalRecordedVotes > 0
         <a href="../results.php">Results</a>
         <a href="voted_students.php">Voted Students</a>
         <a href="../logout.php">Logout</a>
+        <a href="students.php">Student Management</a>
     </div>
 </nav>
 
