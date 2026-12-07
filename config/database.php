@@ -1,8 +1,7 @@
-
 <?php
 
 $host = "localhost";
-$dbname = "online_voting_system";
+$dbname = "online_voting";
 $username = "root";
 $password = "";
 
