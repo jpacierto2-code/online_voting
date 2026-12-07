@@ -1,9 +1,13 @@
 
 <?php
 session_start();
-require_once 'config/database.php';
+
+require_once __DIR__ . '/config/database.php';
 
 $error = '';
+$googleError = $_SESSION['login_error'] ?? '';
+
+unset($_SESSION['login_error']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
@@ -12,7 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($login === '' || $password === '') {
 
-        $error = "Please enter your student number or admin username and password.";
+        $error = 'Please enter your username and password.';
 
     } else {
 
@@ -36,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['full_name'] = $student['full_name'];
             $_SESSION['role'] = 'student';
 
-            header("Location: vote.php");
+            header('Location: vote.php');
             exit();
 
         } else {
@@ -60,13 +64,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['username'] = $admin['username'];
                 $_SESSION['role'] = 'admin';
 
-                header("Location: admin/dashboard.php");
+                header('Location: admin/dashboard.php');
                 exit();
 
             } else {
 
-                $error = "Invalid student number, username, or password.";
-
+                $error = 'Invalid student number, username, or password.';
             }
         }
     }
@@ -78,10 +81,57 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Login - Online Voting System</title>
 
     <link rel="stylesheet" href="css/style.css">
+
+    <style>
+        .google-login {
+            margin-top: 18px;
+            text-align: center;
+        }
+
+        .google-login a {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            color: #333;
+            text-decoration: none;
+            background: white;
+            font-weight: bold;
+        }
+
+        .google-login a:hover {
+            background: #f5f5f5;
+        }
+
+        .google-login img {
+            width: 20px;
+            height: 20px;
+        }
+
+        .login-divider {
+            margin: 18px 0;
+            color: #888;
+            text-align: center;
+            font-size: 13px;
+        }
+
+        .error-message {
+            background: #f8d7da;
+            color: #842029;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+        }
+    </style>
 </head>
+
 <body>
 
 <div class="login-container">
@@ -92,12 +142,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <p>Login to access the voting system.</p>
 
-        <?php if (!empty($error)): ?>
+        <?php if ($error): ?>
             <div class="error-message">
-                <?php echo htmlspecialchars($error); ?>
+                <?= htmlspecialchars($error) ?>
             </div>
         <?php endif; ?>
 
+        <?php if ($googleError): ?>
+            <div class="error-message">
+                <?= htmlspecialchars($googleError) ?>
+            </div>
+        <?php endif; ?>
+
+        <!-- Normal Login -->
         <form method="POST" action="">
 
             <label>Student Number / Admin Username</label>
@@ -105,7 +162,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <input
                 type="text"
                 name="student_number"
-                placeholder="Enter student number or username"
+                placeholder="Enter your student number or username"
                 required
                 autocomplete="username"
             >
@@ -115,7 +172,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <input
                 type="password"
                 name="password"
-                placeholder="Enter password"
+                placeholder="Enter your password"
                 required
                 autocomplete="current-password"
             >
@@ -123,6 +180,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <button type="submit">Login</button>
 
         </form>
+
+        <div class="login-divider">
+            OR
+        </div>
+
+        <!-- Google Login -->
+        <div class="google-login">
+
+            <a href="google-redirect.php">
+                <img
+                    src="https://developers.google.com/identity/images/g-logo.png"
+                    alt="Google logo"
+                >
+
+                Continue with Google
+            </a>
+
+        </div>
 
     </div>
 
