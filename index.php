@@ -27,3 +27,4 @@ header("Location: login.php");
 exit();
 
 ?>
+// If not logged in, go to login page
