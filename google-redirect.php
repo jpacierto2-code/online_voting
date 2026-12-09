@@ -34,3 +34,4 @@ $authUrl = $client->createAuthUrl();
 
 header('Location: ' . $authUrl);
 exit();
+// Generate a random state to protect the OAuth flow
