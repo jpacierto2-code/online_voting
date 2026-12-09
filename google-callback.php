@@ -109,4 +109,3 @@ try {
     error_log("Google OAuth Error: " . $e->getMessage());
     loginError("Google login failed. Please try again.");
 }
-loginError("Google login failed. Please try again.");
