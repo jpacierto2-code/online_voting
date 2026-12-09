@@ -94,7 +94,6 @@ try {
         );
     }
 
-    // Create student session
     session_regenerate_id(true);
 
     $_SESSION['student_id'] = $student['student_id'];
