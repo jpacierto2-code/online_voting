@@ -2,6 +2,7 @@
 $role = $_SESSION['role'] ?? '';
 ?>
 
+
 <nav class="main-navigation">
     <div class="nav-brand">
         Online Voting System

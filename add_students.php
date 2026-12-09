@@ -2,7 +2,7 @@
 <?php
 require 'config/database.php';
 
-// Student accounts
+
 $students = [
     [
         'student_number' => '2026-002',
