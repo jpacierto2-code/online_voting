@@ -22,7 +22,7 @@ if (isset($_SESSION['role'])) {
     }
 }
 
-
+// If not logged in, go to login page
 header("Location: login.php");
 exit();
 
